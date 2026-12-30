@@ -1,0 +1,98 @@
+---
+name: Build and push styx-packages
+
+"on":
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # Monthly rebuild on the 1st at 04:00 UTC to pick up Go toolchain security
+    # updates from ubi10/go-toolset:latest even when upstreams have no release.
+    - cron: "0 4 1 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build:
+    name: Build, verify, and push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Show Podman version
+        run: podman --version
+
+      - name: Build image with Podman
+        run: |
+          set -euo pipefail
+          IMAGE_LC="${IMAGE_NAME,,}"
+          CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          podman build \
+            --pull=always \
+            --platform linux/amd64 \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.created=${CREATED}" \
+            -f Containerfile \
+            -t "${REGISTRY}/${IMAGE_LC}:latest" \
+            -t "${REGISTRY}/${IMAGE_LC}:sha-${GITHUB_SHA::12}" \
+            .
+
+      - name: Verify binaries and scratch image contents
+        run: |
+          set -euo pipefail
+          IMAGE="${REGISTRY}/${IMAGE_NAME,,}:latest"
+
+          echo "=== Version checks ==="
+          podman run --rm "${IMAGE}" /usr/bin/moondial --version
+          podman run --rm "${IMAGE}" /usr/bin/wifitui --version
+
+          echo "=== Filesystem, ownership, and static linking checks ==="
+          podman run --rm \
+            --mount=type=image,source="${IMAGE}",destination=/mnt \
+            registry.access.redhat.com/ubi10/go-toolset:latest \
+            bash -euo pipefail -c '
+              actual="$(find /mnt -mindepth 1 -printf "%M %U:%G %P\n" | sort)"
+              printf "%s\n" "${actual}"
+              expected="$(printf "%s\n" \
+                "-rwxr-xr-x 0:0 usr/bin/moondial" \
+                "-rwxr-xr-x 0:0 usr/bin/wifitui" \
+                "drwxr-xr-x 0:0 usr" \
+                "drwxr-xr-x 0:0 usr/bin" | sort)"
+              test "${actual}" = "${expected}"
+              file /mnt/usr/bin/moondial | grep -q "statically linked"
+              file /mnt/usr/bin/wifitui  | grep -q "statically linked"
+            '
+
+      - name: Push image to GHCR
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          IMAGE_LC="${IMAGE_NAME,,}"
+          printf '%s' "${GHCR_TOKEN}" | \
+            podman login "${REGISTRY}" \
+              -u "${GITHUB_ACTOR}" \
+              --password-stdin
+          podman push "${REGISTRY}/${IMAGE_LC}:latest"
+          podman push "${REGISTRY}/${IMAGE_LC}:sha-${GITHUB_SHA::12}"
