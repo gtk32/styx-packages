@@ -1,0 +1,3 @@
+# All sources are fetched from pinned upstream tarballs inside Containerfile;
+# no local build context files are needed.
+*
