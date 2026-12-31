@@ -3,9 +3,9 @@ ENV CGO_ENABLED=0 GOOS=linux GOARCH=amd64
 
 # --- Stage 1: moondial ---
 FROM go-base AS build-moondial
-ARG MOONDIAL_VERSION=0.1.0
-ARG MOONDIAL_COMMIT=93f6944e170aba9888664856c058d0e39d486c05a0597f028b19a975897ec5c1
-ARG MOONDIAL_TAR_SHA256=17839e10fd47cfc2c9fe92c384beacc9630cab396e6bd3dfa3fa2243d391cb25
+ARG MOONDIAL_VERSION=0.1.1
+ARG MOONDIAL_COMMIT=75027d7a577f29fbaa15bb728fbb05ce12715767ad861f807d1216d32a5ac853
+ARG MOONDIAL_TAR_SHA256=62e673bb9e801fb5b1f400a72bda391813452ad59fccc43919ab162ee3d18bac
 
 RUN --mount=type=cache,target=/opt/app-root/src/go/pkg/mod,uid=1001 \
     --mount=type=cache,target=/opt/app-root/src/.cache/go-build,uid=1001 \
