@@ -85,8 +85,7 @@ To minimize shell command approvals, execute a routine bump in **at most 2 batch
      "drwxr-xr-x 0:0 usr/bin" | sort)
    test "$actual" = "$expected"
    git add Containerfile
-   git -c user.name="gtk32" -c user.email="gtk32@users.noreply.github.com" \
-     commit -m "chore(<pkg>): bump to v<VERSION>" \
+   git commit -m "chore(<pkg>): bump to v<VERSION>" \
      -m "Co-Authored-By: Gemini <noreply@gemini.google.com>"
    git push origin main
    ```
@@ -106,5 +105,5 @@ If nothing is outdated after Command 1, stop and report that all packages are up
 1. **Routine package bumps** (only updating pinned `*_VERSION`, `*_COMMIT`, `*_TAR_SHA256` ARGs in `Containerfile`): commit and push directly to `main`, **only after** local build, `--version`, and `scratch` layout verification all pass.
 2. **All other changes** (`Containerfile` build logic, `.github/workflows/`, `AGENTS.md`, adding/removing packages): NEVER push to or merge into `main`. Use branch (`feat/...`, `fix/...`, `docs/...`, `chore/...`) → commit → push → open PR only when asked.
 3. Conventional commits, one logical change per commit (e.g., `chore(moondial): bump to v0.2.0`).
-4. Author commits as `gtk32 <gtk32@users.noreply.github.com>`, SSH-signed if configured, ending with:
+4. Author commits as `gtk32 <geert@kroezen.xyz>` (configured globally), SSH-signed if configured, ending with:
    `Co-Authored-By: Gemini <noreply@gemini.google.com>`
